@@ -1,0 +1,18 @@
+services:
+  jellyfin:
+    image: docker.io/jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - /srv/jellyfin/config:/config
+      - /srv/jellyfin/cache:/cache
+      - /srv/media:/media:ro
+    devices:
+      # Intel iGPU / VAAPI (safe to leave; if /dev/dri doesn't exist it will fail)
+      # Uncomment on the real server if you have /dev/dri
+      # - /dev/dri:/dev/dri
+      []
