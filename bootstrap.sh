@@ -45,6 +45,22 @@ run_as_user() {
   sudo -u "$user" bash -lc "$*"
 }
 
+run_user_systemctl() {
+  local user="$1"; shift
+  local uid
+  uid="$(id -u "$user")"
+
+  # Ensure user manager exists (linger makes it start at boot; this starts it now)
+  loginctl enable-linger "$user" >/dev/null 2>&1 || true
+  systemctl start "user@${uid}.service" >/dev/null 2>&1 || true
+
+  # Now call systemctl --user against the user's bus
+  sudo -u "$user" \
+    XDG_RUNTIME_DIR="/run/user/${uid}" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" \
+    /usr/bin/systemctl --user "$@"
+}
+
 install_packages() {
   log "Installing packages"
   apt-get update
@@ -140,10 +156,11 @@ EOF
 
 enable_rootless_stack_units() {
   log "Enabling rootless stacks as systemd user services"
-  run_as_user "$TARGET_USER" "systemctl --user daemon-reload"
+  run_user_systemctl "$TARGET_USER" daemon-reload
+
   for s in "${ROOTLESS_STACKS[@]}"; do
     if [[ -d "${STACKS_DIR}/${s}" ]]; then
-      run_as_user "$TARGET_USER" "systemctl --user enable --now stack-compose@${s}.service"
+      run_user_systemctl "$TARGET_USER" enable --now "stack-compose@${s}.service"
     fi
   done
 }
